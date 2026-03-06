@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <base href="/">
+    <link rel="icon" type="image/x-icon" href="static/favicon.ico">
+    <title>eBay AI Lister</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="static/css/style.css">
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+</head>
+
+<body>
+    <header style="display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.5rem;">
+        <h1 style="margin: 0;">eBay AI Lister</h1>
+    </header>
+
+    <main>
+        <div style="display: flex; gap: 1rem; margin-bottom: 0.5rem;">
+            <button type="button" class="btn btn-secondary" id="startCameraBtn"
+                style="flex: 1; justify-content: center; background: var(--surface); border: 1px solid rgba(255,255,255,0.1);">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                    <circle cx="12" cy="13" r="4" />
+                </svg>
+                Use Camera
+            </button>
+
+            <button type="button" class="btn btn-secondary" id="uploadFileBtnMain"
+                style="flex: 1; justify-content: center; background: var(--surface); border: 1px solid rgba(255,255,255,0.1);">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+                Upload File
+            </button>
+        </div>
+
+        <button type="button" class="btn btn-secondary" id="scanBarcodeBtn"
+            style="width: 100%; justify-content: center; margin-bottom: 0.5rem; background: var(--surface); border: 1px solid rgba(255,255,255,0.1);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;">
+                <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+                <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+                <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+                <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+                <rect x="7" y="7" width="10" height="10"></rect>
+            </svg>
+            Scan Barcode
+        </button>
+
+        <div id="barcodeReader"
+            style="width: 100%; display: none; margin-bottom: 1rem; border-radius: 1rem; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1);">
+        </div>
+        <div id="barcodeResult"
+            style="display: none; padding: 0.75rem; background: rgba(16, 185, 129, 0.1); color: var(--success); text-align: center; border-radius: 0.5rem; border: 1px solid rgba(16, 185, 129, 0.2); margin-bottom: 1rem;">
+        </div>
+
+        <input type="file" id="fileInput" accept="image/*" multiple style="display: none;">
+
+        <div class="camera-container" id="cameraContainer" style="display: none;">
+            <video id="videoElement" autoplay playsinline></video>
+            <div class="camera-overlay">
+                <button type="button" class="btn btn-secondary" id="flipCameraBtn" title="Switch Camera">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5" />
+                        <path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5" />
+                        <circle cx="12" cy="12" r="3" />
+                        <path d="m18 22-3-3 3-3" />
+                        <path d="m6 2 3 3-3 3" />
+                    </svg>
+                </button>
+                <button type="button" class="btn-capture" id="captureBtn" aria-label="Take photo"></button>
+            </div>
+        </div>
+
+        <div class="gallery" id="gallery">
+            <!-- Captured images will appear here -->
+        </div>
+
+        <div class="form-section">
+            <form id="uploadForm">
+                <div class="form-group">
+                    <label for="notes">Item Description / Notes</label>
+                    <textarea id="notes" name="notes"
+                        placeholder="Enter item details here, or just condition notes if you uploaded a photo..."></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-submit" id="submitBtn">
+                    <span id="submitText">Generate Listing</span>
+                    <span class="loader" id="submitLoader"></span>
+                </button>
+
+                <div id="statusMsg" class="status-msg"></div>
+            </form>
+        </div>
+
+        <div class="review-section" id="reviewSection">
+            <h2 class="review-title">AI Generated Listing</h2>
+
+            <form id="editableReviewForm"
+                style="display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1rem;">
+
+                <div id="fallbackImageContainer"
+                    style="display: none; align-items: center; justify-content: center; width: 100%; border-radius: 0.5rem; overflow: hidden; background: rgba(0,0,0,0.2); border: 1px solid rgba(255, 255, 255, 0.1);">
+                    <img id="fallbackImagePreview" src="" alt="Listing Image Preview"
+                        style="max-height: 250px; max-width: 100%; object-fit: contain;">
+                </div>
+
+                <div class="form-group">
+                    <label>Listing Images</label>
+                    <div id="listingImageGallery"
+                        style="display: flex; gap: 0.75rem; overflow-x: auto; padding-bottom: 0.5rem; scrollbar-width: none; margin-bottom: 0.5rem;">
+                    </div>
+                    <input type="file" id="listingImageInput" accept="image/*" multiple style="display: none;">
+                    <button type="button" class="btn btn-secondary" id="addListingImageBtn"
+                        style="width: 100%; justify-content: center; background: var(--surface); border: 1px solid rgba(255,255,255,0.1);">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                            <circle cx="8.5" cy="8.5" r="1.5" />
+                            <polyline points="21 15 16 10 5 21" />
+                        </svg>
+                        Add Images from Device
+                    </button>
+                </div>
+
+                <div class="form-group">
+                    <label for="editTitle">Title (Max 80)</label>
+                    <input type="text" id="editTitle" name="title" maxlength="80"
+                        style="width: 100%; background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 0.5rem; padding: 0.75rem; color: white; font-size: 0.95rem;">
+                </div>
+
+                <div class="form-group">
+                    <label for="editCategory">Category ID</label>
+                    <input type="text" id="editCategory" name="categoryId"
+                        style="width: 100%; background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 0.5rem; padding: 0.75rem; color: white; font-size: 0.95rem;">
+                </div>
+
+                <div style="display: flex; gap: 1rem;">
+                    <div class="form-group" style="flex: 1;">
+                        <label for="editFormat">Format</label>
+                        <select id="editFormat" name="format"
+                            style="width: 100%; background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 0.5rem; padding: 0.75rem; color: white; font-size: 0.95rem; appearance: none;">
+                            <option value="FIXED_PRICE">Buy It Now</option>
+                            <option value="AUCTION">Auction</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label for="editPrice">Price ($)</label>
+                        <input type="number" id="editPrice" name="price" step="0.01"
+                            style="width: 100%; background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 0.5rem; padding: 0.75rem; color: white; font-size: 0.95rem;">
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 1rem;">
+                    <div class="form-group" style="flex: 1;">
+                        <label for="editCondition">Condition</label>
+                        <select id="editCondition" name="condition"
+                            style="width: 100%; background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 0.5rem; padding: 0.75rem; color: white; font-size: 0.95rem; appearance: none;">
+                            <option value="NEW">New</option>
+                            <option value="LIKE_NEW">Like New</option>
+                            <option value="NEW_OTHER">New Other</option>
+                            <option value="USED_EXCELLENT">Used - Excellent</option>
+                            <option value="USED_VERY_GOOD">Used - Very Good</option>
+                            <option value="USED_GOOD">Used - Good</option>
+                            <option value="USED_ACCEPTABLE">Used - Acceptable</option>
+                            <option value="FOR_PARTS_OR_NOT_WORKING">For Parts or Not Working</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" style="flex: 1;">
+                        <label for="editCertification">Certification</label>
+                        <select id="editCertification" name="certification"
+                            style="width: 100%; background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 0.5rem; padding: 0.75rem; color: white; font-size: 0.95rem; appearance: none;">
+                            <option value="Uncertified">Uncertified / N/A</option>
+                            <option value="PCGS">PCGS</option>
+                            <option value="NGC">NGC</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                        <label for="editFulfillmentPolicy" style="margin-bottom: 0;">Shipping (Fulfillment) Policy
+                            ID</label>
+                        <button type="button" id="fetchPoliciesBtn"
+                            style="background: none; border: none; color: #4da6ff; cursor: pointer; font-size: 0.8rem; text-decoration: underline; padding: 0;">Load
+                            from eBay</button>
+                    </div>
+                    <input type="text" id="editFulfillmentPolicy" name="fulfillmentPolicy"
+                        placeholder="Enter Policy ID from eBay"
+                        style="width: 100%; background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 0.5rem; padding: 0.75rem; color: white; font-size: 0.95rem;">
+                </div>
+                <div id="policyList"
+                    style="display: none; padding: 0.75rem; background: rgba(0,0,0,0.3); border-radius: 0.5rem; margin-bottom: 1rem; border: 1px solid rgba(255,255,255,0.1); font-size: 0.85rem;">
+                    <p style="margin-top:0; font-weight:bold;">Available Policies:</p>
+                    <div id="policyListContent"></div>
+                </div>
+                <div class="form-group">
+                    <label for="editReturnPolicy">Return Policy ID</label>
+                    <input type="text" id="editReturnPolicy" name="returnPolicy" placeholder="Enter Policy ID from eBay"
+                        style="width: 100%; background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 0.5rem; padding: 0.75rem; color: white; font-size: 0.95rem;">
+                </div>
+
+                <div class="form-group">
+                    <label for="editDescription">Description (HTML)</label>
+                    <textarea id="editDescription" name="description"
+                        style="width: 100%; background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 0.5rem; padding: 0.75rem; color: white; font-size: 0.95rem; min-height: 150px; font-family: monospace;"></textarea>
+                </div>
+            </form>
+            <button type="button" class="btn btn-submit btn-success" id="publishBtn">
+                <span id="publishText">Publish to eBay</span>
+                <span class="loader" id="publishLoader"></span>
+            </button>
+            <div id="publishStatusMsg" class="status-msg"></div>
+
+            <button type="button" class="btn btn-secondary" id="resetBtn"
+                style="width: 100%; margin-top: 1rem; display: none;">
+                List Another Item
+            </button>
+        </div>
+
+        <canvas id="canvas"></canvas>
+    </main>
+
+    <script src="static/js/app.js?v=2.0"></script>
+</body>
+
+</html>

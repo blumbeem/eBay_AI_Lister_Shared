@@ -1,0 +1,27 @@
+# Environments
+.env
+
+# Tokens & Secure Keys
+ebay_tokens.json
+
+# Virtual Environments
+venv/
+env/
+.env/
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Temporary Upload Files
+/tmp/
+*.jpg
+*.jpeg
+*.png
+
+# IDEs
+.vscode/
+.idea/
+.DS_Store
