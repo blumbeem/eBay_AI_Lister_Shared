@@ -1,3 +1,16 @@
+// Show Certification dropdown only for coin/bullion categories
+function toggleCertificationVisibility() {
+    const catId = (document.getElementById('editCategory')?.value || '').trim();
+    const certGroup = document.getElementById('certificationGroup');
+    if (certGroup) {
+        certGroup.style.display = (catId.startsWith('39') || catId.startsWith('1111')) ? '' : 'none';
+    }
+}
+document.addEventListener('DOMContentLoaded', () => {
+    const catInput = document.getElementById('editCategory');
+    if (catInput) catInput.addEventListener('input', toggleCertificationVisibility);
+});
+
 const video = document.getElementById('videoElement');
 const canvas = document.getElementById('canvas');
 const startCameraBtn = document.getElementById('startCameraBtn');
@@ -273,6 +286,7 @@ uploadForm.addEventListener('submit', async (e) => {
             // Populate the new editable form instead of a generic JSON dump
             document.getElementById('editTitle').value = currentGeminiData.title || "";
             document.getElementById('editCategory').value = currentGeminiData.categoryId || "";
+            toggleCertificationVisibility();
 
             if (currentGeminiData.condition) {
                 const condSelect = document.getElementById('editCondition');
@@ -455,7 +469,15 @@ publishBtn.addEventListener('click', async () => {
             document.getElementById('resetBtn').style.display = "block";
             publishBtn.style.display = "none";
         } else {
-            publishStatusMsg.textContent = "Publish failed.";
+            // Show the actual eBay API error so the user can fix and retry
+            let errorDetail = publishResult.detail || "Unknown error";
+            try {
+                const parsed = JSON.parse(errorDetail.split(': ').slice(1).join(': '));
+                if (parsed.errors && parsed.errors[0]) {
+                    errorDetail = parsed.errors[0].message;
+                }
+            } catch (_) {}
+            publishStatusMsg.textContent = `Publish failed: ${errorDetail}`;
             publishStatusMsg.className = "status-msg status-error";
         }
     } catch (err) {

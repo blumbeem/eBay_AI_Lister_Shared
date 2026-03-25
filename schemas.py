@@ -90,22 +90,48 @@ def format_gemini_output_for_ebay(gemini_data: dict, sku: str, policies: dict, l
     if cond.startswith("USED_") and cond != "USED_EXCELLENT":
         cond = "USED_EXCELLENT"
         
-    # Map high-level parent categories to valid leaf categories
-    cat_id = gemini_data.get("categoryId", "")
-    if cat_id == "39":
-        cat_id = "11116" # Coins: US
-        gemini_data["categoryId"] = cat_id
-        
+    # Category is already resolved to a leaf by main.py's resolve_leaf_category()
+    cat_id = str(gemini_data.get("categoryId", ""))
     is_coin_category = cat_id.startswith("39") or cat_id.startswith("1111")
-    user_cert_value = certification if certification and certification != "Uncertified / N/A" else "Uncertified"
-    
+
     aspects = gemini_data.get("aspects", {})
-    if is_coin_category or (certification and certification != "Uncertified / N/A"):
-        # Overwrite whatever Gemini guessed with the user's explicit UI choice (or the required default)
+
+    # eBay aspect rules:
+    # - Some fields (Brand, Color, Size, etc.) must have exactly ONE value
+    # - Multi-value fields (Compatible Model, Features, etc.) accept multiple but each ≤65 chars
+    SINGLE_VALUE_ASPECTS = {
+        "Brand", "Color", "Size", "Material", "Style", "Type", "MPN",
+        "UPC", "Country/Region of Manufacture", "Department", "Season",
+        "Pattern", "Closure", "Occasion", "Theme", "Character",
+        "Vintage", "Customized", "Handmade", "Bundle Description",
+    }
+
+    for key in list(aspects.keys()):
+        vals = aspects[key]
+        if not isinstance(vals, list):
+            vals = [str(vals)]
+        vals = [str(v) for v in vals]
+
+        if key in SINGLE_VALUE_ASPECTS and len(vals) > 1:
+            joined = " / ".join(vals)
+            aspects[key] = [joined[:65]]
+        else:
+            aspects[key] = [v[:65] for v in vals]
+
+    # Only add Certification for coin/bullion categories
+    if is_coin_category:
+        user_cert_value = certification if certification and certification not in ("Uncertified / N/A", "Uncertified") else "Uncertified"
         aspects["Certification"] = [user_cert_value]
-        
-    if not image_urls or len(image_urls) == 0:
-        image_urls = ["https://via.placeholder.com/1000x1000.png?text=No+Image+Provided"]
+
+    # Validate image URLs
+    valid_urls = []
+    if image_urls:
+        for url in image_urls:
+            if url and isinstance(url, str) and url.startswith("http") and "127.0.0.1" not in url and "localhost" not in url:
+                valid_urls.append(url)
+    if not valid_urls:
+        valid_urls = ["https://via.placeholder.com/1000x1000.png?text=No+Image+Provided"]
+    image_urls = valid_urls
 
     inventory_item = InventoryItem(
         product=Product(
@@ -115,7 +141,7 @@ def format_gemini_output_for_ebay(gemini_data: dict, sku: str, policies: dict, l
             imageUrls=image_urls
         ),
         condition=cond,
-        conditionDescription=gemini_data.get("conditionDescription", ""),
+        conditionDescription=gemini_data.get("conditionDescription") or None,
         availability=Availability(
             shipToLocationAvailability=ShipToLocationAvailability(
                 quantity=gemini_data.get("quantity", 1)

@@ -109,6 +109,35 @@ def upload_to_eps(jpeg_bytes: bytes) -> Optional[str]:
         print(f"EPS Upload Failed: {e}")
     return None
 
+def resolve_leaf_category(category_id: str, title: str, headers: dict) -> str:
+    """
+    Checks if a category is a leaf via eBay Taxonomy API.
+    If not, uses get_category_suggestions with the title to find the correct leaf.
+    Returns the resolved leaf category ID, or the original if already a leaf or lookup fails.
+    """
+    TREE_ID = "0"  # eBay US category tree
+    try:
+        cat_url = f"{EBAY_API_BASE}/commerce/taxonomy/v1/category_tree/{TREE_ID}/get_category_subtree?category_id={category_id}"
+        cat_resp = requests.get(cat_url, headers={"Authorization": headers["Authorization"], "Accept": "application/json"}, timeout=5)
+        if cat_resp.status_code == 200:
+            root = cat_resp.json().get("categorySubtreeNode", {})
+            if not root.get("childCategoryTreeNodes"):
+                return category_id
+            print(f"[taxonomy] Category {category_id} ({root.get('category', {}).get('categoryName', '?')}) is not a leaf.")
+
+        if title:
+            suggest_url = f"{EBAY_API_BASE}/commerce/taxonomy/v1/category_tree/{TREE_ID}/get_category_suggestions?q={urllib.parse.quote(title[:100])}"
+            suggest_resp = requests.get(suggest_url, headers={"Authorization": headers["Authorization"], "Accept": "application/json"}, timeout=5)
+            if suggest_resp.status_code == 200:
+                suggestions = suggest_resp.json().get("categorySuggestions", [])
+                if suggestions:
+                    leaf = suggestions[0]["category"]
+                    print(f"[taxonomy] Resolved to leaf: {leaf['categoryId']} ({leaf['categoryName']})")
+                    return leaf["categoryId"]
+    except Exception as e:
+        print(f"[taxonomy] Lookup failed (non-fatal): {e}")
+    return category_id
+
 def refresh_ebay_token():
     """Attempts to refresh the eBay OAuth access token."""
     try:
@@ -185,8 +214,19 @@ async def upload_item(request: Request, images: List[UploadFile] = File(...), no
     if not os.environ.get("GEMINI_API_KEY"): raise HTTPException(status_code=500, detail="Gemini API Key missing")
     try:
         client = genai.Client()
-        model_name = 'gemini-2.0-flash'
-        prompt = f"Analyze this item to create an eBay listing. Notes: {notes or 'None'}. Return JSON with: title, description, aspects (dict of lists), condition, conditionDescription, categoryId, price, quantity."
+        model_name = 'gemini-2.5-flash'
+        prompt = f"""Analyze this item to create an eBay listing.
+Notes: {notes or 'None'}
+Return a JSON object with these keys:
+- title: SEO-optimized eBay title (max 80 chars)
+- description: HTML formatted description
+- aspects: dict of string lists for eBay Item Specifics. Single-value fields (Brand, Color, Size, Material, Type) MUST have exactly ONE value. Each value ≤65 chars. Only include Certification for coins/bullion.
+- condition: e.g. "USED_EXCELLENT", "NEW"
+- conditionDescription: short text (never empty)
+- categoryId: eBay LEAF category ID (most specific subcategory, not a parent)
+- price: string like "150.00"
+- quantity: 1
+Return ONLY valid JSON."""
         contents = [prompt]
         eps_urls = []
         if images:
@@ -221,6 +261,15 @@ async def publish_to_ebay(request: Request, gemini_data: dict = Body(...), image
         "returnPolicyId": return_policy_id or os.environ.get("EBAY_RETURN_POLICY_ID", "")
     }
     if condition: gemini_data['condition'] = condition
+
+    # Auto-resolve non-leaf category IDs via eBay Taxonomy API
+    cat_id = str(gemini_data.get("categoryId", ""))
+    if cat_id:
+        resolved = resolve_leaf_category(cat_id, gemini_data.get("title", ""), headers)
+        if resolved and resolved != cat_id:
+            print(f"Category auto-resolved: {cat_id} -> {resolved}")
+            gemini_data["categoryId"] = resolved
+
     try:
         location_key = os.environ.get("EBAY_MERCHANT_LOCATION_KEY", "default")
         payloads = format_gemini_output_for_ebay(gemini_data=gemini_data, sku=sku, policies=policies, location_key=location_key, image_urls=image_urls, format=format, shipping_cost=shipping_cost, weight_lbs=weight_lbs, weight_oz=weight_oz, dim_l=dim_l, dim_w=dim_w, dim_h=dim_h, certification=certification)

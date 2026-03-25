@@ -3,9 +3,12 @@
 An AI-powered eBay listing assistant that generates SEO-optimized titles, descriptions, and category suggestions from images and notes using Google's Gemini API.
 
 ## Features
-- **AI Analysis**: Captures item details directly from photos or barcodes.
-- **Automated Metadata**: Generates eBay-compliant aspects and conditions.
-- **Direct Publishing**: Linked to your eBay Developer account for one-click listing.
+- **AI Analysis**: Captures item details directly from photos or barcodes using Google Gemini.
+- **Automated Metadata**: Generates eBay-compliant aspects, conditions, and categories.
+- **Smart Category Resolution**: Automatically resolves non-leaf category IDs via eBay's Taxonomy API.
+- **Aspect Sanitization**: Enforces eBay's single-value and 65-char limits on Item Specifics.
+- **Direct Publishing**: One-click listing to your eBay account via the Inventory API.
+- **Error Transparency**: Shows actual eBay API errors on publish failure for easy debugging.
 - **Mobile Friendly**: Designed to be used on your phone via a web browser.
 
 ---
@@ -62,9 +65,18 @@ eBay requires you to stay within your "Business Policies" for shipping and payme
 
 ---
 
+## How It Works
+
+1. **Capture**: Take a photo or upload images of your item, add notes.
+2. **Generate**: Gemini analyzes the image and generates a complete eBay listing (title, description, category, price, item specifics).
+3. **Review**: Edit any field in the review form before publishing.
+4. **Publish**: The backend validates aspects (single-value enforcement, 65-char limits), auto-resolves non-leaf categories via eBay Taxonomy API, then publishes through the Inventory API pipeline (Create Inventory Item → Create Offer → Publish).
+
 ## Technical Details
 This app uses:
 - **FastAPI**: Backend web framework.
-- **Google GenAI SDK**: For image analysis and text generation.
+- **Google GenAI SDK (Gemini)**: For image analysis and text generation.
 - **eBay Inventory API**: For creating and publishing listings.
+- **eBay Taxonomy API**: For automatic leaf category resolution.
+- **eBay Picture Services (EPS)**: For image hosting.
 - **SlowAPI**: For basic rate limiting.
