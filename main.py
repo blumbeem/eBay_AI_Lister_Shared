@@ -11,7 +11,7 @@ import base64
 import requests
 import io
 import urllib.parse
-from PIL import Image
+from PIL import Image, ImageOps
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -233,7 +233,7 @@ Return ONLY valid JSON."""
             for img in images:
                 img_bytes = await img.read()
                 try:
-                    pil_img = Image.open(io.BytesIO(img_bytes)).convert('RGB')
+                    pil_img = ImageOps.exif_transpose(Image.open(io.BytesIO(img_bytes))).convert('RGB')
                     img_byte_arr = io.BytesIO()
                     pil_img.save(img_byte_arr, format='JPEG', quality=95)
                     eps_url = upload_to_eps(img_byte_arr.getvalue())
